@@ -3,6 +3,7 @@ import { ServeStaticModule } from '@nestjs/serve-static';
 import { join } from 'path';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { SentryModule } from '@sentry/nestjs/setup';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { UserContextInterceptor } from './common/interceptors/user-context.interceptor';
 import { AppController } from './app.controller';
@@ -44,6 +45,7 @@ import { GuardModule } from './guard/guard.module';
 
 @Module({
   imports: [
+    SentryModule.forRoot(),
     // Serve assets from /public (e.g., logo.png) at the root path; exclude API routes
     ServeStaticModule.forRoot(
       {

@@ -3,6 +3,7 @@ import { PrismaService } from '../common/prisma.service';
 import { SNSClient, PublishCommand } from '@aws-sdk/client-sns';
 import { SendOtpDto } from './dto/send-otp.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
+import { awsCredentials } from '../common/aws-credentials';
 
 @Injectable()
 export class OtpService {
@@ -11,10 +12,7 @@ export class OtpService {
   constructor(private prisma: PrismaService) {
     this.snsClient = new SNSClient({
       region: process.env.AWS_REGION || 'ap-south-1', // Defaulting to Mumbai region for India
-      credentials: {
-        accessKeyId: process.env.AWS_ACCESS_KEY_ID || '',
-        secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || '',
-      },
+      credentials: awsCredentials(),
     });
   }
 

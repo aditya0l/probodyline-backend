@@ -5,6 +5,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { Readable } from 'stream';
 import sharp from 'sharp';
+import { awsCredentials } from '../common/aws-credentials';
 
 export type ShareSource = { kind: 's3'; key: string } | { kind: 'local'; path: string };
 
@@ -32,10 +33,7 @@ export class ShareProxyService {
     this.bucketName = process.env.AWS_S3_BUCKET || 'probodyline-uploads';
     this.s3Client = new S3Client({
       region,
-      credentials: {
-        accessKeyId: process.env.AWS_ACCESS_KEY_ID || '',
-        secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || '',
-      },
+      credentials: awsCredentials(),
     });
 
     this.allowedHosts = [`${this.bucketName}.s3.${region}.amazonaws.com`];

@@ -1,3 +1,5 @@
+// Must be first: starts Sentry before Nest and Prisma load.
+import './instrument';
 import { NestFactory, Reflector } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';

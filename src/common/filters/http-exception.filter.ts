@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Response, Request } from 'express';
 import { Prisma } from '@prisma/client';
+import * as Sentry from '@sentry/nestjs';
 
 // Standardized error codes
 export enum ErrorCode {
@@ -114,6 +115,15 @@ export class HttpExceptionFilter implements ExceptionFilter {
     } else if (exception instanceof Error) {
       message = exception.message;
       error = exception.message;
+    }
+
+    // Report real server errors to Sentry (4xx are user mistakes, not bugs).
+    if (status >= 500) {
+      Sentry.withScope((scope) => {
+        scope.setTag('requestId', String(request.requestId || 'N/A'));
+        scope.setTag('route', `${request.method} ${request.route?.path ?? request.url?.split('?')[0]}`);
+        Sentry.captureException(exception);
+      });
     }
 
     const errorResponse = {

@@ -47,6 +47,7 @@
     "@nestjs/throttler": "^6.5.0",
     "@nestjs/websockets": "^11.1.24",
     "@prisma/client": "^6.19.1",
+    "@sentry/nestjs": "^11.23.0",
     "@types/bcrypt": "^6.0.0",
     "@types/compression": "^1.8.1",
     "@types/multer": "^2.0.0",

@@ -9,10 +9,14 @@ echo "================================"
 cd ~/probodyline-backend
 
 echo "📥 Pulling latest code..."
+# npm used to rewrite package-lock.json on every deploy, which then blocked
+# the next pull. Drop any such drift (lockfile only) before pulling.
+git checkout -- package-lock.json 2>/dev/null || true
 git pull origin main
 
 echo "📦 Installing dependencies..."
-npm install --legacy-peer-deps
+# Install exactly what package-lock.json says, without rewriting it.
+npm ci --legacy-peer-deps --no-audit --no-fund
 
 echo "🗄 Syncing database schema..."
 npx prisma migrate deploy

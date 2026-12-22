@@ -1,3 +1,4 @@
+import { isAllowedOrigin } from '../common/cors';
 import {
   WebSocketGateway,
   WebSocketServer,
@@ -12,13 +13,9 @@ import { invalidateLedgerCache } from '../stock/allocation-algorithm';
 
 @WebSocketGateway({
   cors: {
-    origin: [
-      'https://your-custom-domain.com',
-      'https://probodyline-dashboard.vercel.app',
-      /\.vercel\.app$/, // Allow Vercel preview deployments
-      'http://localhost:3000',
-      'http://localhost:3001',
-    ],
+    // Same allow-list as the HTTP API (src/common/cors.ts).
+    origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) =>
+      callback(null, isAllowedOrigin(origin)),
     credentials: true,
   },
 })

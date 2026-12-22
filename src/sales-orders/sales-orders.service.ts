@@ -1319,33 +1319,13 @@ export class SalesOrdersService {
 
     const splitIds = so.splits?.map(s => s.id) || [];
 
-    // Build each product's ledger once (an order can list the same product on
-    // many lines), a few at a time so the small DB pool isn't flooded, and read
-    // all of this order's bookings in one query instead of one per line.
-    const productIds = Array.from(
-      new Set(so.items.map((i) => i.product?.id).filter((x): x is string => !!x)),
-    );
-    const ledgers = new Map<string, any[]>();
-    await mapWithConcurrency(productIds, 5, async (pid) => {
-      ledgers.set(pid, (await getLedgerTransactions(this.prisma, pid)).data);
-    });
-    const latestBooking = new Map<string, any>();
-    const orderBookings = productIds.length
-      ? await this.prisma.booking.findMany({
-          where: { quotationId: so.quotationId, productId: { in: productIds } },
-          orderBy: { createdAt: 'desc' },
-        })
-      : [];
-    for (const b of orderBookings) {
-      if (b.productId && !latestBooking.has(b.productId)) latestBooking.set(b.productId, b);
-    }
-
     const statuses = await Promise.all(
       so.items.map(async (item) => {
         const product = item.product;
         if (!product) return null;
 
-        const ledgerRows = ledgers.get(product.id) ?? [];
+        const ledger = await getLedgerTransactions(this.prisma, product.id);
+        const ledgerRows = ledger.data;
 
         let todaysStock = 0;
         let stockOnDispatchDate = 0;
@@ -1372,8 +1352,14 @@ export class SalesOrdersService {
           (r.notes && r.notes.includes(so.soNumber))
         );
 
-        // Also check booking record for this order & product (latest one)
-        const booking = latestBooking.get(product.id) ?? null;
+        // Also check booking record for this order & product
+        const booking = await this.prisma.booking.findFirst({
+          where: {
+            quotationId: so.quotationId,
+            productId: product.id,
+          },
+          orderBy: { createdAt: 'desc' }
+        });
 
         if (orderRow) {
           stockOnDispatchDate = orderRow.stockOnDispatchDate;
@@ -2297,16 +2283,4 @@ export class SalesOrdersService {
       data: { subtotal, gstAmount, grandTotal }
     });
   }
-}
-
-/** Run fn over items with at most `limit` running at once. */
-async function mapWithConcurrency<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
-  let next = 0;
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) {
-      const item = items[next++];
-      await fn(item);
-    }
-  });
-  await Promise.all(workers);
 }

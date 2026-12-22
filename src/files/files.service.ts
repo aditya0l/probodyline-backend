@@ -139,6 +139,20 @@ export class FilesService {
     }
   }
 
+  /** Upload a video as-is (no processing) and return its public URL. */
+  async saveVideo(file: Express.Multer.File, subfolder: string): Promise<{ url: string; key: string }> {
+    if (!file?.buffer?.length) throw new BadRequestException('No file uploaded');
+    if (!file.mimetype?.startsWith('video/')) throw new BadRequestException('Only video files are allowed here');
+    const maxVideo = 50 * 1024 * 1024;
+    if (file.size > maxVideo) throw new BadRequestException('Video is larger than 50 MB');
+    const key = `${subfolder.replace(/\/$/, '')}/${Date.now()}-${this.sanitizeFileName(file.originalname)}`;
+    await this.uploadToS3(file.buffer, key, file.mimetype);
+    const base =
+      process.env.CLOUDFRONT_URL?.replace(/\/$/, '') ||
+      `https://${this.bucketName}.s3.${process.env.AWS_REGION || 'us-east-1'}.amazonaws.com`;
+    return { url: `${base}/${key}`, key };
+  }
+
   async deleteFile(filepath: string): Promise<void> {
     let key = filepath;
     if (filepath.startsWith('http')) {

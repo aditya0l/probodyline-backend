@@ -589,9 +589,25 @@ export class GymsService {
       throw new NotFoundException(`Gym with ID ${gymId} not found`);
     }
 
-    // TODO: Implement actual file upload logic
-    // For now, just store the filename
-    const url = `/uploads/gyms/${gymId}/${file.filename}`;
+    if (!file?.buffer?.length) {
+      throw new BadRequestException('No file uploaded');
+    }
+    const kind = file.mimetype?.startsWith('image/') ? 'IMAGE' : file.mimetype?.startsWith('video/') ? 'VIDEO' : null;
+    if (!kind) {
+      throw new BadRequestException('Only image or video files can be uploaded');
+    }
+    if (mediaType && mediaType !== kind) {
+      throw new BadRequestException(`File is ${kind === 'IMAGE' ? 'an image' : 'a video'} but was sent as ${mediaType}`);
+    }
+
+    // Store the file in S3 (images resized to WebP like product photos).
+    // Previously the upload was discarded and a fake "/uploads/.../undefined" URL saved.
+    const folder = `gyms/${gymId}`;
+    const url =
+      kind === 'IMAGE'
+        ? (await this.filesService.saveFile(file, folder)).url
+        : (await this.filesService.saveVideo(file, folder)).url;
+    mediaType = kind;
 
     // Create media record
     const media = await this.prisma.gymMedia.create({
@@ -621,7 +637,12 @@ export class GymsService {
       where: { id: mediaId },
     });
 
-    // TODO: Delete actual file from storage
+    // Delete the stored file too (only real S3/CDN URLs; old broken records have none).
+    if (/^https?:\/\//.test(media.url)) {
+      await this.filesService.deleteFile(media.url);
+      const thumb = media.url.replace(/\.webp$/, '_thumb.webp');
+      if (thumb !== media.url) await this.filesService.deleteFile(thumb);
+    }
   }
 
   /**

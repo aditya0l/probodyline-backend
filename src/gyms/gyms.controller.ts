@@ -147,6 +147,13 @@ export class GymsController {
     });
   }
 
+  @Get('table-summary')
+  @ApiOperation({ summary: 'Media count, thumbnail and latest inauguration date for many gyms at once (gym table)' })
+  @ApiQuery({ name: 'ids', required: true, description: 'Comma-separated gym UUIDs' })
+  getTableSummaries(@Query('ids') ids?: string) {
+    return this.gymsService.getTableSummaries((ids ?? '').split(',').map((s) => s.trim()).filter(Boolean));
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get gym by ID' })
   @ApiParam({ name: 'id', description: 'Gym UUID' })

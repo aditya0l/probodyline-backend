@@ -659,15 +659,40 @@ export class ProductsService implements OnModuleInit {
       ...productData
     } = product;
 
-    return this.prisma.product.create({
+    // Model numbers are unique (soft-deleted and dormant rows included), so the
+    // copy gets the first free "<model>_COPY", "<model>_COPY_2", ... name.
+    const modelNumber = await this.nextCopyModelNumber(product.modelNumber);
+
+    const copy = await this.prisma.product.create({
       data: {
         ...productData,
+        modelNumber,
+        qrCode: null, // the original's QR encodes the original's model number
         name: `${product.name} (Copy)`,
         srNo,
         todaysStock: 0,
         stockByDate: product.stockByDate as any,
       },
     });
+
+    try {
+      const qrCodePath = await this.qrCodeService.generateProductQRCode(copy.id, modelNumber);
+      return await this.prisma.product.update({ where: { id: copy.id }, data: { qrCode: qrCodePath } });
+    } catch (error) {
+      console.error('[ProductsService.duplicate] Failed to generate QR code:', error);
+      return copy;
+    }
+  }
+
+  /** First unused "<model>_COPY", "<model>_COPY_2", ... (checked against every row). */
+  async nextCopyModelNumber(modelNumber: string): Promise<string> {
+    const base = `${modelNumber}_COPY`;
+    for (let n = 1; n < 1000; n++) {
+      const candidate = n === 1 ? base : `${base}_${n}`;
+      const taken = await this.prisma.product.findUnique({ where: { modelNumber: candidate }, select: { id: true } });
+      if (!taken) return candidate;
+    }
+    throw new ConflictException(`Too many copies of ${modelNumber}; rename one first`);
   }
 
   async syncStockFromTransactions(productId: string): Promise<Product> {

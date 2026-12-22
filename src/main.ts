@@ -9,6 +9,7 @@ import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
+import { isAllowedOrigin, rejectDisallowedOrigin } from './common/cors';
 import { ConfigService } from '@nestjs/config';
 
 
@@ -52,25 +53,11 @@ async function bootstrap() {
   );
 
   // Enable CORS for frontend communication
+  // Other websites are refused with a 403 before reaching the app; allowed
+  // ones (the dashboard) get CORS headers.
+  app.use(rejectDisallowedOrigin);
   app.enableCors({
-    origin: (origin, callback) => {
-      const allowedOrigins = [
-        'http://localhost:3000',
-        'http://localhost:3001',
-        process.env.FRONTEND_URL,
-      ].filter(Boolean);
-
-      // Allow any Vercel deployment
-      if (
-        !origin ||
-        allowedOrigins.includes(origin) ||
-        origin.endsWith('.vercel.app')
-      ) {
-        callback(null, true);
-      } else {
-        callback(new Error('Not allowed by CORS'));
-      }
-    },
+    origin: (origin, callback) => callback(null, isAllowedOrigin(origin)),
     credentials: true,
   });
 

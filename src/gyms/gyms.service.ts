@@ -624,6 +624,39 @@ export class GymsService {
     // TODO: Delete actual file from storage
   }
 
+  /**
+   * What the gym table shows per row, for many gyms in one query: media count,
+   * a thumbnail (first image, else newest media) and the latest committed
+   * inauguration date. Replaces two requests per gym.
+   */
+  async getTableSummaries(ids: string[]): Promise<
+    Array<{ gymId: string; mediaCount: number; thumbnailUrl: string | null; latestCommittedFor: Date | null }>
+  > {
+    const unique = Array.from(new Set(ids)).slice(0, 1000);
+    if (!unique.length) return [];
+    const gyms = await this.prisma.gym.findMany({
+      where: { id: { in: unique } },
+      select: {
+        id: true,
+        media: { select: { url: true, mediaType: true }, orderBy: { uploadedAt: 'desc' } },
+        inaugurations: { select: { committedFor: true } },
+      },
+    });
+    return gyms.map((g) => {
+      const firstImage = g.media.find((m) => m.mediaType === 'IMAGE');
+      const latest = g.inaugurations.reduce<Date | null>(
+        (max, i) => (i.committedFor && (!max || i.committedFor > max) ? i.committedFor : max),
+        null,
+      );
+      return {
+        gymId: g.id,
+        mediaCount: g.media.length,
+        thumbnailUrl: firstImage?.url ?? g.media[0]?.url ?? null,
+        latestCommittedFor: latest,
+      };
+    });
+  }
+
   async getGymMedia(gymId: string): Promise<any[]> {
     const gym = await this.prisma.gym.findUnique({
       where: { id: gymId },
